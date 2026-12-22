@@ -21,6 +21,8 @@ import type { Character } from '@shared/characters'
 interface VictoryDialogProps {
   open: boolean
   winner: Player | null
+  /** Why the game was drawn, shown when there is no winner */
+  drawReason: string
   blackCount: number
   redCount: number
   onPlayAgain: () => void
@@ -28,12 +30,6 @@ interface VictoryDialogProps {
   character: Character
   gameMode?: GameMode
 }
-
-const DRAW_MESSAGES = [
-  'A tie. Nobody gets the last word.',
-  'Nobody wins this one. Try again?',
-  'Dead even. One more?',
-]
 
 const PVP_WIN_MESSAGES: Record<string, string[]> = {
   red: ['Red takes the board.', 'A clean win for Red.', 'Red outplayed Black.'],
@@ -47,6 +43,7 @@ function pick(lines: string[]): string {
 function VictoryDialogComponent({
   open,
   winner,
+  drawReason,
   blackCount,
   redCount,
   onPlayAgain,
@@ -67,13 +64,13 @@ function VictoryDialogComponent({
   useEffect(() => {
     if (!open) return
     let text: string
-    if (isDraw) text = pick(DRAW_MESSAGES)
+    if (isDraw) text = drawReason
     else if (isPvP) text = pick(PVP_WIN_MESSAGES[winner === 1 ? 'red' : 'black'])
     else if (winner === 1) text = pick(character.catchphrases.playerWins)
     else text = pick(character.catchphrases.characterWins)
     const timer = setTimeout(() => setMessage(text), 0)
     return () => clearTimeout(timer)
-  }, [open, isDraw, winner, character, isPvP])
+  }, [open, isDraw, drawReason, winner, character, isPvP])
 
   const title = isDraw
     ? 'Draw'

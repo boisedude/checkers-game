@@ -25,6 +25,9 @@ import {
   createInitialGameState,
   getValidMovesForPiece,
   computeNextGameState,
+  movesAlong,
+  resolveTap,
+  tapTargets,
 } from '@/lib/checkersRules'
 import { saveGame, loadSavedGame, clearSavedGame, hasSavedGame } from '@/lib/gameSerialization'
 import { requestAIMove } from '@/lib/aiClient'
@@ -60,6 +63,8 @@ export function useCheckersGame(initialDifficulty: Difficulty = 'medium') {
     createSetupState('pvc', initialDifficulty)
   )
   const [selectedPiece, setSelectedPiece] = useState<Position | null>(null)
+  // Landing squares already tapped along a multi-jump
+  const [hops, setHops] = useState<Position[]>([])
   const [isAnimating, setIsAnimating] = useState(false)
   const [highlightedSquares, setHighlightedSquares] = useState<Position[]>([])
 
@@ -219,33 +224,41 @@ export function useCheckersGame(initialDifficulty: Difficulty = 'medium') {
       // In PvC mode, only allow player 1 to click
       if (gameState.mode === 'pvc' && gameState.currentPlayer !== 1) return
 
+      const square = { row, col }
+      const selectedMoves = selectedPiece ? getValidMovesForPiece(gameState.board, selectedPiece) : []
+      // First, because a king jumping in a circle ends on its own square
+      const tap = resolveTap(selectedMoves, hops, square)
+
+      if (tap?.kind === 'hop') {
+        setHops(tap.hops)
+        setHighlightedSquares(tapTargets(selectedMoves, tap.hops))
+        return
+      }
+      if (tap?.kind === 'ambiguous') {
+        // Two routes end here: leave only the next landing squares marked
+        setHighlightedSquares(movesAlong(selectedMoves, hops).map(m => m.jumps[hops.length].to))
+        return
+      }
+
       const piece = gameState.board[row][col]
+      if (!tap && piece && piece.player === gameState.currentPlayer) {
+        const validMoves = getValidMovesForPiece(gameState.board, square)
+        const canJump = validMoves.some(m => m.jumps.length > 0)
 
-      // If clicking on current player's piece, select it
-      if (piece && piece.player === gameState.currentPlayer) {
-        const validMoves = getValidMovesForPiece(gameState.board, { row, col })
-
-        // Only allow selecting this piece if it has valid moves
-        // And if no jumps are forced OR this piece can jump
-        if (validMoves.length > 0) {
-          const canJump = validMoves.some(m => m.jumps.length > 0)
-
-          if (!gameState.mustJump || canJump) {
-            setSelectedPiece({ row, col })
-            setHighlightedSquares(validMoves.map(m => m.to))
-            return
-          }
+        // Only a piece that can move, and that can jump when a jump is forced
+        if (validMoves.length > 0 && (!gameState.mustJump || canJump)) {
+          setSelectedPiece(square)
+          setHops([])
+          setHighlightedSquares(tapTargets(validMoves, []))
+          return
         }
       }
 
-      if (!selectedPiece) return
-
-      const validMove = getValidMovesForPiece(gameState.board, selectedPiece).find(
-        m => m.to.row === row && m.to.col === col
-      )
       setSelectedPiece(null)
+      setHops([])
       setHighlightedSquares([])
-      if (!validMove) return
+      if (!tap) return
+      const validMove = tap.move
 
       let next: GameState
       try {
@@ -271,7 +284,7 @@ export function useCheckersGame(initialDifficulty: Difficulty = 'medium') {
       setGameState({ ...next, undoState: next.status !== 'playing' ? null : undoState })
       if (next.lastMove) playMoveAnimation(next.lastMove)
     },
-    [gameState, selectedPiece, isAnimating, playMoveAnimation]
+    [gameState, selectedPiece, hops, isAnimating, playMoveAnimation]
   )
 
   /**
@@ -281,6 +294,7 @@ export function useCheckersGame(initialDifficulty: Difficulty = 'medium') {
     cancelAnimations()
     setGameState(createInitialGameState(gameState.mode, gameState.difficulty))
     setSelectedPiece(null)
+    setHops([])
     setHighlightedSquares([])
   }, [gameState.difficulty, gameState.mode, cancelAnimations])
 
@@ -291,6 +305,7 @@ export function useCheckersGame(initialDifficulty: Difficulty = 'medium') {
     cancelAnimations()
     setGameState(createInitialGameState(mode, difficulty))
     setSelectedPiece(null)
+    setHops([])
     setHighlightedSquares([])
   }, [cancelAnimations])
 
@@ -301,6 +316,7 @@ export function useCheckersGame(initialDifficulty: Difficulty = 'medium') {
     cancelAnimations()
     setGameState(prevState => createSetupState(prevState.mode, prevState.difficulty))
     setSelectedPiece(null)
+    setHops([])
     setHighlightedSquares([])
   }, [cancelAnimations])
 
@@ -313,6 +329,7 @@ export function useCheckersGame(initialDifficulty: Difficulty = 'medium') {
       cancelAnimations()
       setGameState(saved)
       setSelectedPiece(null)
+      setHops([])
       setHighlightedSquares([])
     }
   }, [cancelAnimations])
@@ -391,6 +408,7 @@ export function useCheckersGame(initialDifficulty: Difficulty = 'medium') {
 
     // Clear any selection state
     setSelectedPiece(null)
+    setHops([])
     setHighlightedSquares([])
   }, [isAnimating, cancelAnimations])
 

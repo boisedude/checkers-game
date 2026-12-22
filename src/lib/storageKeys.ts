@@ -7,7 +7,6 @@
 
 export const STORAGE_KEYS = {
   LEADERBOARD: 'checkers-leaderboard',
-  BENTLEY_STATS: 'checkers-bentley-stats',
   AUDIO_MUTED: 'checkers-audio-muted',
   MUSIC_MUTED: 'checkers-music-muted',
   TUTORIAL_COMPLETED: 'checkers-tutorial-completed',

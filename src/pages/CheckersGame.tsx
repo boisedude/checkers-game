@@ -35,19 +35,19 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { loadSavedGame } from '@/lib/gameSerialization'
 import { useCheckersGame } from '@/hooks/useCheckersGame'
 import { useLeaderboard } from '@/hooks/useLeaderboard'
 import { useGameAudio } from '@/hooks/useGameAudio'
 import { useBackgroundMusic } from '@/hooks/useBackgroundMusic'
 import { useCharacterSelection, getInitialDifficulty } from '@/hooks/useCharacterSelection'
-import { useBentleyStats } from '@/hooks/useBentleyStats'
 import { useAchievements } from '@/hooks/useAchievements'
 import type { AchievementContext } from '@/hooks/useAchievements'
 import { useGameHistory } from '@/hooks/useGameHistory'
 import type { Difficulty, Position } from '@/types/checkers.types'
 import { ArrowLeftIcon, HelpIcon } from '@shared/icons'
 import { STORAGE_KEYS } from '@/lib/storageKeys'
-import { PROMOTION_SOUND_DELAY_MS } from '@/lib/gameConstants'
+import { DRAW_MOVE_LIMIT, INITIAL_PIECE_COUNT, PROMOTION_SOUND_DELAY_MS } from '@/lib/gameConstants'
 
 /** Delay before showing tutorial on first visit (ms) */
 const TUTORIAL_SHOW_DELAY_MS = 500
@@ -75,7 +75,6 @@ export function CheckersGame() {
   } = useCheckersGame(getInitialDifficulty())
 
   const { character } = useCharacterSelection(gameState.difficulty)
-  const { recordBentleyWin: recordLocalBentleyWin, recordBentleyLoss: recordLocalBentleyLoss, recordBentleyDraw } = useBentleyStats()
   const { stats, recordWin, recordLoss, recordDraw, updatePlayerName, resetStats } = useLeaderboard()
   const { isMuted: isSfxMuted, toggleMute: toggleSfxMute, playDiscPlace, playVictory, playDefeat, playDraw, playCapture, playMultiJump, playKingPromotion, playAchievementUnlock } = useGameAudio()
   const { isMusicMuted, toggleMusicMute } = useBackgroundMusic(gameState.status === 'playing')
@@ -118,9 +117,21 @@ export function CheckersGame() {
     }
     if (id === 'bella' || id === 'coop' || id === 'bentley') {
       gameStartTimeRef.current = Date.now()
-      startGame('pvc', getInitialDifficulty())
+      // Pick up a game left unfinished against the same opponent: a reload must not lose it
+      const saved = loadSavedGame()
+      const difficulty = getInitialDifficulty()
+      if (
+        saved?.status === 'playing' &&
+        saved.mode === 'pvc' &&
+        saved.difficulty === difficulty &&
+        saved.moveHistory.length > 0
+      ) {
+        resumeGame()
+      } else {
+        startGame('pvc', difficulty)
+      }
     }
-  }, [startGame])
+  }, [startGame, resumeGame])
 
   // Show tutorial on first visit (only after game starts, not during setup).
   // Never when launched from the arcade with ?character=, which picked the
@@ -176,18 +187,14 @@ export function CheckersGame() {
       gameEndHandledRef.current = true
 
       // Calculate stats
-      const totalCaptures = gameState.moveHistory.reduce(
-        (acc, move) => acc + move.jumps.length,
-        0
-      )
+      const playerMoves = gameState.moveHistory.filter(move => move.player === 1)
+      const totalCaptures = playerMoves.reduce((acc, move) => acc + move.jumps.length, 0)
 
       // Calculate margin
       const margin = Math.abs(gameState.redCount - gameState.blackCount)
 
-      // Perfect game check
-      const isPerfect =
-        (gameState.winner === 1 && gameState.blackCount === 0) ||
-        (gameState.winner === 2 && gameState.redCount === 0)
+      // A perfect game: every black piece taken and no red piece lost
+      const isPerfect = gameState.blackCount === 0 && gameState.redCount === INITIAL_PIECE_COUNT
 
       if (gameState.status === 'won') {
         if (gameState.winner === 1) {
@@ -195,11 +202,6 @@ export function CheckersGame() {
           playVictory()
           if (!isPvP) {
             recordWin(margin, totalCaptures, isPerfect)
-
-            // Track Bentley stats if playing on hard
-            if (gameState.difficulty === 'hard') {
-              recordLocalBentleyWin(margin, totalCaptures, isPerfect)
-            }
           }
         } else if (gameState.winner === 2) {
           // AI wins (or Black wins in PvP)
@@ -208,22 +210,12 @@ export function CheckersGame() {
           } else {
             playDefeat()
             recordLoss(totalCaptures)
-
-            // Track Bentley stats if playing on hard
-            if (gameState.difficulty === 'hard') {
-              recordLocalBentleyLoss(margin, totalCaptures)
-            }
           }
         }
       } else if (gameState.status === 'draw') {
         playDraw()
         if (!isPvP) {
           recordDraw(totalCaptures)
-
-          // Track Bentley stats if playing on hard
-          if (gameState.difficulty === 'hard') {
-            recordBentleyDraw(totalCaptures)
-          }
         }
       }
 
@@ -249,7 +241,7 @@ export function CheckersGame() {
 
       // Check achievements (only applies in PvC mode)
       if (!isPvP) {
-        const maxJumpsInOneMove = gameState.moveHistory.reduce(
+        const maxJumpsInOneMove = playerMoves.reduce(
           (max, move) => Math.max(max, move.jumps.length),
           0
         )
@@ -264,14 +256,15 @@ export function CheckersGame() {
           playerIs: 1,
           difficulty: gameState.difficulty,
           mode: gameState.mode,
-          moveCount: gameState.moveHistory.length,
+          moveCount: playerMoves.length,
           redCount: gameState.redCount,
           blackCount: gameState.blackCount,
           maxJumpsInOneMove,
           hadKingCaptured,
           playerGotKing,
           wasDownBy3OrMore,
-          currentWinStreak: stats.winStreak,
+          // This game's result has not reached stats yet
+          currentWinStreak: gameState.winner === 1 ? stats.winStreak + 1 : 0,
           totalGamesPlayed: stats.totalGames + 1,
           totalCapturesAllTime: stats.totalCaptures + totalCaptures,
         }
@@ -280,7 +273,7 @@ export function CheckersGame() {
     }
 
     prevStatusRef.current = gameState.status
-  }, [gameState.status, gameState.winner, gameState.difficulty, gameState.redCount, gameState.blackCount, gameState.moveHistory, gameState.mode, gameState.hadKingCaptured, gameState.wasDownBy3OrMore, isPvP, playVictory, playDefeat, playDraw, recordWin, recordLoss, recordDraw, recordLocalBentleyWin, recordLocalBentleyLoss, recordBentleyDraw, addGameRecord, checkAchievements, stats])
+  }, [gameState.status, gameState.winner, gameState.difficulty, gameState.redCount, gameState.blackCount, gameState.moveHistory, gameState.mode, gameState.hadKingCaptured, gameState.wasDownBy3OrMore, isPvP, playVictory, playDefeat, playDraw, recordWin, recordLoss, recordDraw, addGameRecord, checkAchievements, stats])
 
   // Play sound when moves are made (differentiated by move type)
   useEffect(() => {
@@ -369,9 +362,18 @@ export function CheckersGame() {
     [changeMode]
   )
 
+  const dialogOpen =
+    showVictoryDialog ||
+    showLeaderboard ||
+    showAchievements ||
+    showHistory ||
+    showTutorial ||
+    pendingOpponent !== null
+
   // Keyboard shortcuts: U to undo, H for a hint
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (dialogOpen || event.ctrlKey || event.metaKey || event.altKey) return
       // Don't interfere with typing in inputs
       if (
         event.target instanceof HTMLInputElement ||
@@ -393,7 +395,7 @@ export function CheckersGame() {
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [canUndo, undoMove, canRequestHint, isPvP, requestHint])
+  }, [dialogOpen, canUndo, undoMove, canRequestHint, isPvP, requestHint])
 
   const opponent = character.name
   const squareName = (p: { row: number; col: number }) => `${String.fromCharCode(97 + p.col)}${8 - p.row}`
@@ -571,6 +573,11 @@ export function CheckersGame() {
         <VictoryDialog
           open={showVictoryDialog}
           winner={gameState.winner}
+        drawReason={
+          gameState.movesWithoutCaptureOrPromotion >= DRAW_MOVE_LIMIT
+            ? 'Forty moves each with no capture and no new king.'
+            : 'The same position came up three times.'
+        }
           character={character}
           onPlayAgain={handleNewGame}
           onClose={() => setVictoryDialogDismissed(true)}

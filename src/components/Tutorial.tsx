@@ -291,7 +291,7 @@ const tutorialSteps: TutorialStep[] = [
     title: 'Ready to play',
     description:
       'Control the centre, protect your pieces, crown kings early and watch for multi-jumps.',
-    tip: 'Select a piece to see its legal moves marked on the board.',
+    tip: 'The game is a draw after 40 moves each with no capture and no new king, or when the same position comes up three times.',
   },
 ]
 
@@ -300,10 +300,16 @@ export function Tutorial({ open, onClose, onComplete }: TutorialProps) {
   const step = tutorialSteps[currentStep]
   const isLastStep = currentStep === tutorialSteps.length - 1
 
+  // However it is closed, the tutorial counts as seen and reopens at the first step
+  const handleSkip = () => {
+    setCurrentStep(0)
+    onComplete()
+    onClose()
+  }
+
   const handleNext = () => {
     if (isLastStep) {
-      onComplete()
-      onClose()
+      handleSkip()
     } else {
       setCurrentStep(prev => prev + 1)
     }
@@ -315,20 +321,8 @@ export function Tutorial({ open, onClose, onComplete }: TutorialProps) {
     }
   }
 
-  const handleSkip = () => {
-    onComplete()
-    onClose()
-  }
-
-  // Reset step when dialog opens
-  const handleOpenChange = (isOpen: boolean) => {
-    if (!isOpen) {
-      onClose()
-    }
-  }
-
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
+    <Dialog open={open} onOpenChange={handleSkip}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="text-xl">{step.title}</DialogTitle>

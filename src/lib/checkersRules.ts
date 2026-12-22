@@ -229,8 +229,9 @@ export function applyMove(board: Board, move: ValidMove): Board {
   }
 
   // Move the piece
-  newBoard[move.to.row][move.to.col] = piece
+  // Clear the start first: a king can jump in a circle and land where it began
   newBoard[move.from.row][move.from.col] = null
+  newBoard[move.to.row][move.to.col] = piece
 
   // Check if piece should become a king
   if (piece.type === 'regular') {
@@ -241,6 +242,42 @@ export function applyMove(board: Board, move: ValidMove): Board {
   }
 
   return newBoard
+}
+
+const sameSquare = (a: Position, b: Position) => a.row === b.row && a.col === b.col
+
+/** The moves still open once the squares in `hops` have been tapped along a multi-jump */
+export function movesAlong(moves: ValidMove[], hops: Position[]): ValidMove[] {
+  return moves.filter(m => hops.every((hop, i) => m.jumps[i] && sameSquare(m.jumps[i].to, hop)))
+}
+
+/**
+ * What tapping a square means for the selected piece. A capture can be played by
+ * tapping where it ends or by walking it one landing square at a time. When two
+ * routes end on the same square, that tap is ambiguous and the player picks the
+ * route by its next landing square.
+ */
+export function resolveTap(
+  moves: ValidMove[],
+  hops: Position[],
+  square: Position
+): { kind: 'move'; move: ValidMove } | { kind: 'hop'; hops: Position[] } | { kind: 'ambiguous' } | null {
+  const open = movesAlong(moves, hops)
+  const ending = open.filter(m => sameSquare(m.to, square))
+  if (ending.length === 1) return { kind: 'move', move: ending[0] }
+
+  const walked = [...hops, square]
+  const through = movesAlong(open, walked)
+  if (through.length === 1) return { kind: 'move', move: through[0] }
+  if (through.length > 1) return { kind: 'hop', hops: walked }
+  return ending.length > 1 ? { kind: 'ambiguous' } : null
+}
+
+/** Squares to mark: where the open moves end, and the next landing square of each */
+export function tapTargets(moves: ValidMove[], hops: Position[]): Position[] {
+  return movesAlong(moves, hops).flatMap(m =>
+    m.jumps.length > hops.length ? [m.jumps[hops.length].to, m.to] : [m.to]
+  )
 }
 
 /** Counts pieces and kings for both players. */
@@ -383,8 +420,8 @@ export function computeNextGameState(
     becameKing,
   }
 
-  // Achievement tracking: did the current player capture an opponent's king?
-  const capturedKing = hadCapture && move.jumps.some(jump => {
+  // Achievement tracking: did player 1 capture an opponent's king?
+  const capturedKing = prevState.currentPlayer === 1 && move.jumps.some(jump => {
     const capturedPiece = prevState.board[jump.captured.row][jump.captured.col]
     return capturedPiece?.type === 'king'
   })

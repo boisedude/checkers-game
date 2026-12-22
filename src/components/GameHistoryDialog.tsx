@@ -115,7 +115,7 @@ export const GameHistoryDialog = React.memo(function GameHistoryDialog({
                       {record.redCount} - {record.blackCount}
                     </span>
                     <span className="text-xs text-muted-foreground">
-                      {record.moveCount} move{record.moveCount === 1 ? '' : 's'}
+                      {Math.ceil(record.moveCount / 2)} {record.moveCount <= 2 ? 'move' : 'moves'}
                     </span>
                   </div>
                 </div>
