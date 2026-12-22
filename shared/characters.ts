@@ -42,10 +42,10 @@ export const characters: Record<CharacterId, Character> = {
     playingStyle: 'Makes random moves, gets distracted by virtual squirrels',
     backstory: 'Bentley\'s little sister who just wants to play games and get treats. She\'s learning but mostly here for a good time!',
 
-    avatar: './characters/BellaProfile.png',
-    winImage: './characters/BellaWins_ButyouplayedGreat.png',
-    loseImage: './characters/Bella_YouWin.png',
-    playAgainImage: './characters/Bella_PlayAgain.png',
+    avatar: './characters/BellaProfile.webp',
+    winImage: './characters/BellaWins_ButyouplayedGreat.webp',
+    loseImage: './characters/Bella_YouWin.webp',
+    playAgainImage: './characters/Bella_PlayAgain.webp',
 
     catchphrases: {
       gameStart: [
@@ -88,10 +88,10 @@ export const characters: Record<CharacterId, Character> = {
     playingStyle: 'Solid strategy, makes good moves but not perfect',
     backstory: 'The arcade owner who\'s been gaming his whole life. He loves a good challenge and respects skilled players. Beat him to prove you\'re ready for Bentley!',
 
-    avatar: './characters/ArcadeLogo.png',
-    winImage: './characters/coopwins_again.png',
-    loseImage: './characters/youbeatcoop.png',
-    playAgainImage: './characters/ArcadeLogo.png',
+    avatar: './characters/ArcadeLogo.webp',
+    winImage: './characters/coopwins_again.webp',
+    loseImage: './characters/youbeatcoop.webp',
+    playAgainImage: './characters/ArcadeLogo.webp',
 
     catchphrases: {
       gameStart: [
@@ -134,10 +134,10 @@ export const characters: Record<CharacterId, Character> = {
     playingStyle: 'Searches far ahead, punishes mistakes, shows no mercy',
     backstory: 'The legendary arcade champion. Nobody beats Bentley... or do they? He\'s been the final boss of Coop\'s Arcade since day one. Can you dethrone him?',
 
-    avatar: './characters/determined_bentley.png',
-    winImage: './characters/BentlyWins_YouLoose.png',
-    loseImage: './characters/YouWin_BentleyLooses.png',
-    playAgainImage: './characters/bently_playagain.png',
+    avatar: './characters/determined_bentley.webp',
+    winImage: './characters/BentlyWins_YouLoose.webp',
+    loseImage: './characters/YouWin_BentleyLooses.webp',
+    playAgainImage: './characters/bently_playagain.webp',
 
     catchphrases: {
       gameStart: [

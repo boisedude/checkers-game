@@ -363,6 +363,46 @@ body {
   background: hsl(var(--border));
 }
 
+/*
+ * Phone on its side: too short for a column, so the board takes the full height
+ * on the left and the score and controls stack beside it. A board that is not
+ * square sets --arcade-ratio (width / height). The !important is for the games'
+ * own --arcade-col, which is sized for the column layout.
+ */
+@media (orientation: landscape) and (max-height: 31rem) {
+  .arcade-topbar { padding-block: 0.25rem; }
+  .arcade-menu-list {
+    max-height: calc(100dvh - 4.5rem);
+    overflow-y: auto;
+  }
+  .arcade-stage[data-shape="wide"] { gap: 0.5rem; padding: 0.5rem 1rem; }
+  .arcade-stage:has(.arcade-board, .c4-board):not([data-shape="wide"]) {
+    --arcade-col: calc((100dvh - 5rem) * var(--arcade-ratio, 1)) !important;
+    display: grid;
+    grid-template-columns: auto minmax(0, 24rem);
+    grid-template-rows: repeat(4, auto) 1fr auto;
+    justify-content: center;
+    align-items: start;
+    column-gap: 1.5rem;
+    row-gap: 0.5rem;
+    padding: 0.75rem 1rem;
+  }
+  .arcade-stage:not([data-shape="wide"]):has(.arcade-board, .c4-board) > * {
+    grid-column: 2;
+    width: 100%;
+  }
+  .arcade-stage:not([data-shape="wide"]) > :is(.arcade-board, .c4-board, :has(> .arcade-board, > .c4-board, > * > .arcade-board)) {
+    grid-column: 1;
+    grid-row: 1 / -1;
+    width: var(--arcade-col);
+  }
+  .arcade-stage:not([data-shape="wide"]) > .arcade-controls { grid-row: -2; }
+  .arcade-stage:not([data-shape="wide"]) .arcade-turn {
+    text-align: center;
+    white-space: normal;
+  }
+}
+
 }
 
 @layer base {
