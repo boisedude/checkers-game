@@ -58,7 +58,7 @@ const tutorialSteps: TutorialStep[] = [
   {
     title: 'You play red',
     description:
-      'You control the red pieces at the bottom of the board. Your opponent plays the black pieces at the top. Red always moves first.',
+      'You control the red pieces at the bottom of the board. Your opponent plays the black pieces at the top. You start the first game against an opponent; after that you take turns to start. With two players, red starts.',
     image: (
       <div className="flex items-center justify-center gap-4 py-4">
         <div className="text-center">

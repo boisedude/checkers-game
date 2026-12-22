@@ -448,15 +448,16 @@ export function computeNextGameState(
 /** Creates a fresh game state with initial board, ready for play. */
 export function createInitialGameState(
   mode: 'pvp' | 'pvc' = 'pvc',
-  difficulty: 'easy' | 'medium' | 'hard' = 'medium'
+  difficulty: 'easy' | 'medium' | 'hard' = 'medium',
+  starter: Player = 1
 ): GameState {
   const board = createInitialBoard()
-  const validMoves = getAllValidMoves(board, 1)
+  const validMoves = getAllValidMoves(board, starter)
   const counts = countPieces(board)
 
   return {
     board,
-    currentPlayer: 1,
+    currentPlayer: starter,
     status: 'playing',
     winner: null,
     mode,

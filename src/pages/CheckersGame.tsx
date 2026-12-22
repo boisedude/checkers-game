@@ -276,8 +276,13 @@ export function CheckersGame() {
   }, [gameState.status, gameState.winner, gameState.difficulty, gameState.redCount, gameState.blackCount, gameState.moveHistory, gameState.mode, gameState.hadKingCaptured, gameState.wasDownBy3OrMore, isPvP, playVictory, playDefeat, playDraw, recordWin, recordLoss, recordDraw, addGameRecord, checkAchievements, stats])
 
   // Play sound when moves are made (differentiated by move type)
+  const moveCount = gameState.moveHistory.length
+  const soundedCountRef = useRef(moveCount)
   useEffect(() => {
-    if (gameState.lastMove) {
+    // One move more than before is a move; resuming a game or undoing is not
+    const isNew = moveCount === soundedCountRef.current + 1
+    soundedCountRef.current = moveCount
+    if (gameState.lastMove && isNew) {
       const move = gameState.lastMove
       if (move.jumps.length > 1) {
         playMultiJump()
@@ -291,7 +296,7 @@ export function CheckersGame() {
         setTimeout(() => playKingPromotion(), PROMOTION_SOUND_DELAY_MS)
       }
     }
-  }, [gameState.lastMove, playDiscPlace, playCapture, playMultiJump, playKingPromotion])
+  }, [gameState.lastMove, moveCount, playDiscPlace, playCapture, playMultiJump, playKingPromotion])
 
   // Play achievement unlock sound
   useEffect(() => {

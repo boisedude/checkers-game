@@ -31,6 +31,7 @@ import {
 } from '@/lib/checkersRules'
 import { saveGame, loadSavedGame, clearSavedGame, hasSavedGame } from '@/lib/gameSerialization'
 import { requestAIMove } from '@/lib/aiClient'
+import { nextStarter } from '@shared/savedGame'
 import { HINT_TIME_MS } from '@/lib/aiStrategies'
 import { MIN_REPLY_MS, moveAnimationMs } from '@/lib/animationConstants'
 
@@ -292,11 +293,11 @@ export function useCheckersGame(initialDifficulty: Difficulty = 'medium') {
    */
   const startNewGame = useCallback(() => {
     cancelAnimations()
-    setGameState(createInitialGameState(gameState.mode, gameState.difficulty))
+    setGameState(createInitialGameState(gameState.mode, gameState.difficulty, nextStarter(gameState)))
     setSelectedPiece(null)
     setHops([])
     setHighlightedSquares([])
-  }, [gameState.difficulty, gameState.mode, cancelAnimations])
+  }, [gameState, cancelAnimations])
 
   /**
    * Start game from the welcome/setup screen
